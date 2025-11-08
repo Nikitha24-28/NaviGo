@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { isFirebaseConfigured } from '../services/firebase';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { MapPin, Sparkles, Calendar, Globe, LogOut } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { MapPin, Sparkles, Calendar, Globe, LogOut, AlertCircle } from 'lucide-react';
 import { useEffect } from 'react';
 
 const LandingPage = () => {
@@ -40,6 +42,25 @@ const LandingPage = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Firebase Configuration Warning */}
+      {!isFirebaseConfigured && (
+        <Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Firebase Not Configured</AlertTitle>
+          <AlertDescription>
+            To use NaviGo, you need to set up Firebase. Create a <code className="bg-destructive-foreground/10 px-1 rounded">.env.local</code> file with your Firebase credentials.
+            <a 
+              href="https://firebase.google.com/docs/web/setup" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="underline ml-1"
+            >
+              Setup Guide
+            </a>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Header */}
       <header className="border-b border-border">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
@@ -70,10 +91,16 @@ const LandingPage = () => {
             <Button
               size="lg"
               onClick={signInWithGoogle}
+              disabled={!isFirebaseConfigured}
               className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-8 py-6 text-lg"
             >
               Get Started with Google
             </Button>
+            {!isFirebaseConfigured && (
+              <p className="text-sm text-muted-foreground mt-2">
+                Configure Firebase to enable sign-in
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -114,6 +141,7 @@ const LandingPage = () => {
             <Button
               size="lg"
               onClick={signInWithGoogle}
+              disabled={!isFirebaseConfigured}
               className="bg-accent hover:bg-accent/90 text-accent-foreground font-semibold px-8 py-6 text-lg"
             >
               Sign In with Google
