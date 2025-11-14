@@ -1,31 +1,86 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { getUserTrips } from '../services/firestoreService';
+import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
+import { db, auth } from '../services/firebase';
 import { Button } from '@/components/ui/button';
 import TripCard from './TripCard';
-import { Plus, Globe, LogOut, Loader2 } from 'lucide-react';
+import { Plus, Globe, Loader2 } from 'lucide-react';
 import type { Trip } from '../services/firestoreService';
 
 const MyTrips = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadTrips();
-  }, [user]);
+  }, []);
 
   const loadTrips = async () => {
-    if (!user?.email) return;
-    
     setLoading(true);
     try {
-      const userTrips = await getUserTrips(user.email);
-      setTrips(userTrips);
+      // Check if user is logged in
+      if (!auth.currentUser) {
+        console.log('No user logged in');
+        setTrips([]);
+        setLoading(false);
+        return;
+      }
+
+      console.log('Loading trips from Firestore for user:', auth.currentUser.uid);
+      
+      // Get only trips belonging to current user
+      const tripsQuery = query(
+        collection(db, 'AITrips'),
+        where('userId', '==', auth.currentUser.uid),
+        orderBy('createdAt', 'desc')
+      );
+      
+      const querySnapshot = await getDocs(tripsQuery);
+      
+      const loadedTrips: Trip[] = [];
+      querySnapshot.forEach((doc) => {
+        loadedTrips.push({
+          id: doc.id,
+          ...doc.data()
+        } as Trip);
+      });
+      
+      console.log('Loaded trips:', loadedTrips);
+      setTrips(loadedTrips);
     } catch (error) {
       console.error('Error loading trips:', error);
+      
+      // If orderBy fails (no index), try without ordering
+      try {
+        console.log('Retrying without orderBy...');
+        
+        if (!auth.currentUser) {
+          setTrips([]);
+          return;
+        }
+
+        const tripsQuery = query(
+          collection(db, 'AITrips'),
+          where('userId', '==', auth.currentUser.uid)
+        );
+        
+        const querySnapshot = await getDocs(tripsQuery);
+        
+        const loadedTrips: Trip[] = [];
+        querySnapshot.forEach((doc) => {
+          loadedTrips.push({
+            id: doc.id,
+            ...doc.data()
+          } as Trip);
+        });
+        
+        console.log('Loaded trips (no order):', loadedTrips);
+        setTrips(loadedTrips);
+      } catch (retryError) {
+        console.error('Error on retry:', retryError);
+        setTrips([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -44,10 +99,6 @@ const MyTrips = () => {
             <Button onClick={() => navigate('/create-trip')} className="font-semibold">
               <Plus className="h-4 w-4 mr-2" />
               New Trip
-            </Button>
-            <Button variant="outline" onClick={signOut}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
             </Button>
           </div>
         </div>
